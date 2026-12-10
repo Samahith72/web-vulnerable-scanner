@@ -12,6 +12,12 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     errorElement: <RouteErrorPage />,
     hydrateFallbackElement: <LoadingState />,
-    children: [{ path: '*', element: <NotFoundPage /> }],
+    children: [
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import('./pages/DashboardPage')).DashboardPage }),
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
   },
 ];
