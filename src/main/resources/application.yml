@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: web-vulnerable-scanner
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  # Never trust X-Forwarded-* headers: the demo site is served only to requests whose
+  # TCP peer (request.getRemoteAddr()) is loopback, and a forwarded header must not be
+  # able to fake that.
+  forward-headers-strategy: none
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+scanner:
+  max-pages: 30
+  max-concurrent-scans: 2
+  retained-scans: 50
+  # Local development only (e.g. DVWA on localhost). Never enable in public hosting.
+  allow-private-networks: false
+  http:
+    connect-timeout: 5s
+    request-timeout: 10s
+    scan-timeout: 90s
+    max-body-size: 2MB
+    max-redirects: 5
+  rate-limit:
+    max-scans: 5
+    window: 10m
+    # Header set by a trusted reverse proxy, e.g. X-Forwarded-For. Empty: TCP peer address.
+    client-ip-header: ""
+  # The ONLY sites this scanner will scan. The UI offers them in a dropdown and the API
+  # accepts nothing else.
+  targets:
+    - name: demo
+      demo: true
+      description: Built-in deliberately vulnerable demo site
+#    - name: dvwa
+#      url: http://localhost:4280/
+#      auth: dvwa
+#      username: admin
+#      password: password
+#      description: DVWA running locally (needs allow-private-networks)
+#      exclude-paths: [setup.php, security.php, logout.php, phpinfo.php, captcha]

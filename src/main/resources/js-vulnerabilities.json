@@ -1,0 +1,79 @@
+{
+  "libraries": [
+    {
+      "name": "jquery",
+      "aliases": ["jquery", "jquery.min"],
+      "advisories": [
+        {
+          "id": "CVE-2020-11022",
+          "below": "3.5.0",
+          "summary": "XSS when HTML from untrusted sources is passed to DOM manipulation methods such as .html() and .append()"
+        },
+        {
+          "id": "CVE-2020-11023",
+          "below": "3.5.0",
+          "summary": "XSS when HTML containing <option> elements is passed to DOM manipulation methods"
+        },
+        {
+          "id": "CVE-2019-11358",
+          "below": "3.4.0",
+          "summary": "Prototype pollution in jQuery.extend(true, ...)"
+        },
+        {
+          "id": "CVE-2015-9251",
+          "below": "3.0.0",
+          "summary": "XSS via cross-domain Ajax requests performed without the dataType option"
+        },
+        {
+          "id": "CVE-2012-6708",
+          "below": "1.9.0",
+          "summary": "XSS because selector strings that contain HTML are interpreted as HTML"
+        }
+      ]
+    },
+    {
+      "name": "bootstrap",
+      "aliases": ["bootstrap", "bootstrap.bundle", "bootstrap.min"],
+      "advisories": [
+        {
+          "id": "CVE-2019-8331",
+          "below": "3.4.1",
+          "summary": "XSS in the tooltip and popover data-template, data-content and data-title options"
+        },
+        {
+          "id": "CVE-2019-8331",
+          "atOrAbove": "4.0.0",
+          "below": "4.3.1",
+          "summary": "XSS in the tooltip and popover data-template, data-content and data-title options"
+        },
+        {
+          "id": "CVE-2018-14040",
+          "below": "3.4.0",
+          "summary": "XSS in the collapse data-parent attribute"
+        },
+        {
+          "id": "CVE-2018-14040",
+          "atOrAbove": "4.0.0",
+          "below": "4.1.2",
+          "summary": "XSS in the collapse data-parent attribute"
+        }
+      ]
+    },
+    {
+      "name": "angularjs",
+      "aliases": ["angularjs", "angular", "angular.js", "angular.min"],
+      "appliesBelow": "2.0.0",
+      "advisories": [
+        {
+          "id": "CVE-2020-7676",
+          "below": "1.8.0",
+          "summary": "XSS: the sanitizer can be bypassed with <option> elements inside a <select>"
+        }
+      ],
+      "endOfLife": {
+        "date": "2021-12-31",
+        "message": "AngularJS (1.x) reached end of life on 31 December 2021 and no longer receives security fixes, so new vulnerabilities will not be patched."
+      }
+    }
+  ]
+}
