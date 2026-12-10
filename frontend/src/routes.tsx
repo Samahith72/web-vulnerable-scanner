@@ -29,6 +29,10 @@ export const routes: RouteObject[] = [
         path: 'scans/:scanId/findings/:findingId',
         lazy: async () => ({ Component: (await import('./pages/FindingPage')).FindingPage }),
       },
+      {
+        path: 'history',
+        lazy: async () => ({ Component: (await import('./pages/HistoryPage')).HistoryPage }),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
