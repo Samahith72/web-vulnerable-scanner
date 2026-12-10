@@ -1,219 +1,239 @@
 # Web Vulnerability Scanner
 
-A learning-focused web application vulnerability scanner built in Python,
-mapped to the OWASP Top 10 (2021).
+A learning-focused web application vulnerability scanner built with Spring Boot,
+mapped to the OWASP Top 10 (2021). It ships with a deliberately vulnerable demo
+site, so a scan works right away with nothing else installed.
 
-> **For educational use only.** Only scan applications you own or
-> intentionally vulnerable targets like DVWA or OWASP Juice Shop.
-> Never scan third-party sites without explicit written permission.
+> **For educational use only.** Only scan applications you own or intentionally
+> vulnerable targets such as DVWA. The scanner can only scan targets that the
+> server's configuration lists, and it refuses private and cloud-metadata addresses.
+
+Version 2.0 is a port of the original Python scanner (still in the git history,
+up to commit `3de356d`) to Java 21 and Spring Boot 4.1.
 
 ---
 
 ## Features
 
-- [x] Phase 1 — Security header checker (OWASP A05:2021)
-- [x] Phase 2 — Site crawler with form extraction
-- [x] Phase 3 — Reflected XSS detection (OWASP A03:2021)
-- [x] Phase 4 — CSRF token detection (OWASP A01:2021)
-- [x] Phase 5 — Outdated JS library detection (OWASP A06:2021)
-- [x] Phase 6 — HTML report generation 
+- Security header checker (OWASP A05:2021)
+- Crawler with form extraction that keeps the login session
+- Reflected XSS detection with a random marker per scan (OWASP A03:2021)
+- CSRF token detection on POST forms (OWASP A01:2021)
+- Outdated and end-of-life JavaScript library detection from version ranges (OWASP A06:2021)
+- HTML report with a summary dashboard and finding cards, plus a JSON API
+- DVWA login support
+- Built-in vulnerable demo site at `/demo/`, served only to the scanner itself
 
 ---
 
-## Practice Target Setup (Ubuntu)
+## Run it
 
-All scanning is done against intentionally vulnerable apps running
-locally via Docker. **Never point this scanner at real websites.**
-
-### OWASP Juice Shop
-```bash
-docker pull bkimminich/juice-shop
-docker run -d -p 3000:3000 --name juice-shop bkimminich/juice-shop
-```
-Visit: `http://localhost:3000`
-> Used for Phase 1 (header checks only). Juice Shop is a modern SPA —
-> the crawler finds no links or forms due to JavaScript rendering.
-
-### DVWA (used from Phase 3 onwards)
-
-DVWA requires MySQL — run both together with Docker Compose:
-
-```bash
-cd dvwa-setup
-docker compose up -d
-```
-
-`docker-compose.yml`:
-```yaml
-version: "3"
-services:
-  dvwa:
-    image: ghcr.io/digininja/dvwa:latest
-    ports:
-      - "8080:80"
-    environment:
-      - DB_SERVER=db
-      - DB_PORT=3306
-      - DB_USER=dvwa
-      - DB_PASSWORD=dvwa
-      - DB_DATABASE=dvwa
-    depends_on:
-      - db
-    restart: always
-  db:
-    image: mariadb:10.6
-    environment:
-      - MYSQL_ROOT_PASSWORD=dvwa
-      - MYSQL_DATABASE=dvwa
-      - MYSQL_USER=dvwa
-      - MYSQL_PASSWORD=dvwa
-    restart: always
-```
-
-Visit `http://localhost:8080/setup.php` → click **Create / Reset Database**
-→ login with `admin` / `password` → set security level to **Low**.
-
----
-
-## Project Setup
+Requirements: Java 21 and Maven 3.9+ (or only Docker).
 
 ```bash
 git clone https://github.com/Samahith72/web-vulnerable-scanner.git
 cd web-vulnerable-scanner
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+mvn spring-boot:run
 ```
+
+Open <http://localhost:8080>, choose **demo** in the dropdown and click **Scan**.
+
+With Docker:
+
+```bash
+docker build -t web-vulnerable-scanner .
+docker run --rm -p 8080:8080 web-vulnerable-scanner
+```
+
+The server listens on `$PORT` (default 8080).
+
+### API
+
+```bash
+# List the allowed targets
+curl http://localhost:8080/api/targets
+
+# Run a scan (synchronous); returns the JSON report
+curl -X POST http://localhost:8080/api/scans \
+     -H 'Content-Type: application/json' \
+     -d '{"targetName": "demo"}'
+
+# The HTML report of a scan
+open http://localhost:8080/api/scans/<id>/report
+```
+
+| Method and path | Result |
+|---|---|
+| `GET /api/targets` | Configured targets |
+| `POST /api/scans` `{"targetName": "..."}` | `201` and the JSON report. `400` for a target that is not configured, `429` when rate-limited, `503` when all scan slots are busy |
+| `GET /api/scans` | Recent scans |
+| `GET /api/scans/{id}` | JSON report |
+| `GET /api/scans/{id}/report` | HTML report |
+| `GET /actuator/health` | Health check |
+
+The last 50 scans are kept in memory; nothing is written to disk.
+
+### Configure targets
+
+Targets live in [`application.yml`](src/main/resources/application.yml) under
+`scanner.targets`. To replace the list without rebuilding, use an external config file
+(`--spring.config.additional-location=file:targets.yml`) or `SPRING_APPLICATION_JSON`.
+A list set this way replaces the default list, so include `demo` again if you want it.
+
+```yaml
+scanner:
+  targets:
+    - name: demo
+      demo: true
+      description: Built-in deliberately vulnerable demo site
+    - name: my-lab
+      url: https://lab.example.com/app/
+      auth: none            # none | dvwa
+      description: My own test app
+```
+
+The crawler stays inside the directory of `url` (`/app/` above) on the same
+scheme, host and port.
+
+### Scan DVWA locally
+
+Start DVWA with the `compose.yml` from the
+[DVWA repository](https://github.com/digininja/DVWA) (it listens on port 4280).
+DVWA runs on a private address, which the scanner refuses by default. For
+local development only, opt in with `scanner.allow-private-networks=true`:
+
+```yaml
+scanner:
+  allow-private-networks: true   # local development only
+  targets:
+    - name: dvwa
+      url: http://localhost:4280/
+      auth: dvwa
+      username: admin
+      password: password
+      # Pages that reset the database, change settings or end the session:
+      exclude-paths: [setup.php, security.php, logout.php, phpinfo.php, captcha]
+```
+
+Log in to DVWA once, create the database at `/setup.php` and set the security
+level to **Low** before scanning.
 
 ---
 
-## Usage
+## Test
 
-**Run full scan against DVWA (generates HTML report):**
 ```bash
-python3 src/main.py
+mvn verify
 ```
 
-The report is saved to `reports/scan_report.html`. Open it in your browser:
-```bash
-xdg-open reports/scan_report.html
-```
-
-**Run individual modules:**
-```bash
-python3 src/scanner/header_check.py
-python3 src/scanner/crawler.py
-```
+This runs the unit tests (JUnit 5 with OkHttp MockWebServer), the MockMvc
+controller tests and an end-to-end `@SpringBootTest` that starts the server on a
+random port and scans the demo site. It expects XSS, CSRF, JavaScript library and
+header findings. All 39 test cases of the Python version are ported; the other
+tests cover the SSRF policy, report escaping, rate limits and the bug fixes listed in
+[ARCHITECTURE.md](docs/ARCHITECTURE.md#changes-from-the-python-version).
 
 ---
 
-## Running Tests
+## Deploy
 
-```bash
-python3 -m unittest discover tests -v
-```
+The scanner is designed to run on the public internet.
 
----
+- **Image:** a multi-stage [`Dockerfile`](Dockerfile) builds with Maven and runs on
+  the Temurin 21 JRE as a non-root user.
+- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `mvn verify`
+  and a Docker build on every push and pull request. On a push to `main` it also
+  pushes the image to `ghcr.io/samahith72/web-vulnerable-scanner` (tags `latest` and
+  `sha-…`) and then calls the `RENDER_DEPLOY_HOOK_URL` secret.
+- **Render:** [`render.yaml`](render.yaml) defines a Docker web service with the
+  health check at `/actuator/health` and auto-deploy off, so only CI deploys,
+  and only after the tests pass.
 
-## Screenshots
+One-time setup:
 
-### Phase 1 — Security Header Checker
-**Running against OWASP Juice Shop:**
-![Header check run](docs/screenshots/phase1-header-check-run.png)
+1. In Render, create a Blueprint from this repository (it reads `render.yaml`).
+2. Copy the service's deploy hook URL (Settings → Deploy Hook).
+3. In GitHub, add it as the repository secret `RENDER_DEPLOY_HOOK_URL`
+   (Settings → Secrets and variables → Actions).
 
-**Unit tests passing:**
-![Header check tests](docs/screenshots/phase1-unit-tests-passing.png)
+Render builds the image from the `Dockerfile` when the hook is called. The GHCR image
+is the same build, published for running elsewhere.
 
-### Phase 2 — Crawler
-**Unit tests passing:**
-![Crawler tests](docs/screenshots/phase2-crawler-tests-passing.png)
-
-### Phase 3 — Reflected XSS Checker
-**Full scan against DVWA showing XSS findings:**
-![XSS scan run](docs/screenshots/phase3-xss-scan-run.png)
-
-**Unit tests passing:**
-![XSS tests](docs/screenshots/phase3-xss-tests-passing.png)
-
-### Phase 4 — CSRF Token Checker
-**Full scan against DVWA showing CSRF findings:**
-![CSRF scan run](docs/screenshots/phase4-csrf-scan-run.png)
-
-**Unit tests passing:**
-![CSRF tests](docs/screenshots/phase4-csrf-tests-passing.png)
-
-### Phase 5 — Outdated JS Library Checker
-**Full scan against DVWA:**
-![JS scan run](docs/screenshots/phase5-js-scan-run.png)
-
-**Unit tests passing:**
-![JS tests](docs/screenshots/phase5-js-tests-passing.png)
-
-### Phase 6 — HTML Report
-**Generated report in browser:**
-![HTML report](docs/screenshots/phase6-html-report.png)
-
-**Unit tests passing:**
-![Report tests](docs/screenshots/phase6-report-tests-passing.png)
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) proposes weekly
+updates for Maven, GitHub Actions and the Docker base images.
 
 ---
 
-## Project Structure
+## Safety model
+
+A scanner on the internet could be turned against other people's sites or against the
+network it runs in. These controls prevent that:
+
+| Risk | Control |
+|---|---|
+| Scanning arbitrary sites | Only the targets in `scanner.targets` can be scanned. The UI offers a dropdown and the API accepts a target **name**, never a URL. |
+| SSRF to internal services or cloud metadata | Every request, every redirect hop and every crawled link is checked by `UrlPolicy`. Loopback, private (RFC 1918), link-local (including `169.254.169.254`), carrier-grade NAT, unique-local IPv6 and other non-public addresses are blocked, as are user-info, non-http(s) schemes and encoded `../` tricks. |
+| Redirects off the target | Automatic redirects are off. The client follows them itself, re-checking each `Location` against the policy, and stops at 5 hops. |
+| Crawling outside the target | Same scheme, host and port as the target, inside its path prefix, at most 30 pages. Logout links and configured `exclude-paths` are never requested. |
+| Destructive form submissions | Forms with password fields are never submitted, so a scan cannot change the target's credentials. |
+| Resource exhaustion | Connect (5 s), request (10 s) and per-scan (90 s) timeouts, a 2 MB cap per response, at most 2 concurrent scans, and 5 scans per client every 10 minutes. |
+| The demo site being public | `/demo/**` is served only when the TCP peer (`request.getRemoteAddr()`) is loopback, which is only true for the scanner itself. `server.forward-headers-strategy=none` makes sure an `X-Forwarded-For` header cannot fake that. Everyone else gets a 404. |
+| XSS in the scanner's own report | Reports are rendered with Thymeleaf `th:text`, which escapes HTML. Reflected payloads show as text. |
+| Clickjacking, sniffing, injected scripts on the scanner | Every scanner page sends `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Only `/demo/**` omits them, on purpose. |
+
+Known limits:
+
+- **DNS rebinding.** The policy resolves a host before each request, but Java's
+  `HttpClient` resolves it again when it connects. A hostile DNS server could
+  answer differently the second time. Since targets come from server configuration,
+  only point targets at domains whose DNS you trust.
+- **Rate limits behind a proxy.** With `scanner.rate-limit.client-ip-header` unset,
+  all clients behind one proxy share a limit. `render.yaml` sets it to
+  `X-Forwarded-For` (right-most entry). This header is used only for rate limiting,
+  never for access control.
+- **Same-host proxies.** If a reverse proxy runs on the same machine and connects over
+  loopback, it would see the demo site. Render's proxy does not.
+
+---
+
+## Project structure
 
 ```
-web-vuln-scanner/
-├── README.md
-├── LICENSE
-├── .gitignore
-├── requirements.txt
+web-vulnerable-scanner/
+├── Dockerfile
+├── render.yaml
+├── pom.xml
+├── .github/
+│   ├── dependabot.yml
+│   └── workflows/ci.yml
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── OWASP_MAPPING.md
-│   └── screenshots/
-│       ├── phase1-header-check-run.png
-│       ├── phase1-unit-tests-passing.png
-│       ├── phase2-crawler-tests-passing.png
-│       ├── phase3-xss-scan-run.png
-│       ├── phase3-xss-tests-passing.png
-│       ├── phase4-csrf-scan-run.png
-│       ├── phase4-csrf-tests-passing.png
-│       ├── phase5-js-scan-run.png
-│       ├── phase5-js-tests-passing.png
-│       ├── phase6-html-report.png
-│       └── phase6-report-tests-passing.png
-├── reports/
-│   └── .gitkeep
-├── src/
-│   ├── main.py
-│   └── scanner/
-│       ├── __init__.py
-│       ├── auth.py
-│       ├── header_check.py
-│       ├── crawler.py
-│       ├── xss_check.py
-│       ├── csrf_check.py
-│       ├── js_check.py
-│       └── report.py
-└── tests/
-    ├── test_header_check.py
-    ├── test_crawler.py
-    ├── test_xss_check.py
-    ├── test_csrf_check.py
-    ├── test_js_check.py
-    └── test_report.py
+│   └── screenshots/          # from the Python phases
+└── src/
+    ├── main/java/com/samahith/scanner/
+    │   ├── ScannerApplication.java
+    │   ├── config/           # ScannerProperties (scanner.*)
+    │   ├── target/           # TargetRegistry: the allow-list
+    │   ├── http/             # UrlPolicy (SSRF guard), ScanHttpClient
+    │   ├── check/            # header, crawler, DVWA auth, XSS, CSRF, JS libraries
+    │   ├── scan/             # ScanService, ScanGuard (limits), ScanStore
+    │   ├── report/           # ReportRenderer (Thymeleaf)
+    │   ├── web/              # API and UI controllers, security headers
+    │   └── demo/             # the vulnerable demo site and its loopback filter
+    ├── main/resources/
+    │   ├── application.yml
+    │   ├── js-vulnerabilities.json
+    │   ├── templates/        # index.html, report.html
+    │   └── static/css/
+    └── test/java/...
 ```
 
-## OWASP Mapping
+## Screenshots
 
-See [docs/OWASP_MAPPING.md](docs/OWASP_MAPPING.md) for how each feature
-maps to the OWASP Top 10.
+Screenshots of the six phases of the original Python version are in
+[`docs/screenshots/`](docs/screenshots/).
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the scanner
-is structured internally.
+## License
 
----
-
-## Disclaimer
-
-This tool is built for personal learning purposes only. Always obtain
-explicit written authorization before scanning any system you do not own.
+[MIT](LICENSE)
