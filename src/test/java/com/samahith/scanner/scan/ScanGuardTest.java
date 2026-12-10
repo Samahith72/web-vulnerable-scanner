@@ -39,7 +39,7 @@ class ScanGuardTest {
     @Test
     void rateLimitsPerClientAndRecovers() {
         MutableClock clock = new MutableClock();
-        ScanGuard guard = new ScanGuard(2, Duration.ofMinutes(10), 5, clock);
+        ScanGuard guard = new ScanGuard(2, Duration.ofMinutes(10), 5, 0, clock);
 
         guard.admit("1.2.3.4").close();
         guard.admit("1.2.3.4").close();
@@ -55,7 +55,7 @@ class ScanGuardTest {
 
     @Test
     void limitsConcurrentScans() {
-        ScanGuard guard = new ScanGuard(100, Duration.ofMinutes(10), 1, new MutableClock());
+        ScanGuard guard = new ScanGuard(100, Duration.ofMinutes(10), 1, 0, new MutableClock());
 
         ScanGuard.Permit running = guard.admit("a");
         assertThatThrownBy(() -> guard.admit("b")).isInstanceOf(ScanExceptions.ScannerBusyException.class);
@@ -66,7 +66,7 @@ class ScanGuardTest {
 
     @Test
     void refusedScansDoNotCountAgainstTheRateLimit() {
-        ScanGuard guard = new ScanGuard(1, Duration.ofMinutes(10), 1, new MutableClock());
+        ScanGuard guard = new ScanGuard(1, Duration.ofMinutes(10), 1, 0, new MutableClock());
 
         ScanGuard.Permit running = guard.admit("a");
         assertThatThrownBy(() -> guard.admit("b")).isInstanceOf(ScanExceptions.ScannerBusyException.class);
@@ -76,17 +76,46 @@ class ScanGuardTest {
     }
 
     @Test
+    void queuedScansAreAcceptedUpToTheQueueLimit() throws Exception {
+        ScanGuard guard = new ScanGuard(100, Duration.ofMinutes(10), 1, 2, new MutableClock());
+
+        ScanGuard.Permit a = guard.admit("a");
+        guard.admit("b");
+        guard.admit("c");
+        assertThatThrownBy(() -> guard.admit("d")).isInstanceOf(ScanExceptions.ScannerBusyException.class);
+
+        // Only one may run at a time; the others wait.
+        ScanGuard.Permit slot = guard.awaitRunSlot();
+        Thread waiter = Thread.startVirtualThread(() -> {
+            try (ScanGuard.Permit next = guard.awaitRunSlot()) {
+                // acquired after the first slot is released
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        Thread.sleep(50);
+        assertThat(waiter.isAlive()).isTrue();
+        slot.close();
+        waiter.join(2000);
+        assertThat(waiter.isAlive()).isFalse();
+
+        a.close();
+        guard.admit("d").close();
+    }
+
+    @Test
     void storeKeepsOnlyTheMostRecentScans() {
         ScanStore store = new ScanStore(2);
-        ScanReport a = ScanReportFixtures.empty("a");
-        ScanReport b = ScanReportFixtures.empty("b");
-        ScanReport c = ScanReportFixtures.empty("c");
+        ScanRun a = ScanRunFixtures.queued("a");
+        ScanRun b = ScanRunFixtures.queued("b");
+        ScanRun c = ScanRunFixtures.queued("c");
 
         store.save(a);
         store.save(b);
         store.save(c);
 
         assertThat(store.find(a.id())).isEmpty();
-        assertThat(store.recent()).extracting(ScanReport::targetName).containsExactly("c", "b");
+        assertThat(store.recent()).extracting(r -> r.snapshot().targetName()).containsExactly("c", "b");
+        assertThat(store.size()).isEqualTo(2);
     }
 }

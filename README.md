@@ -1,8 +1,10 @@
 # Web Vulnerability Scanner
 
-A learning-focused web application vulnerability scanner built with Spring Boot,
-mapped to the OWASP Top 10 (2021). It ships with a deliberately vulnerable demo
-site, so a scan works right away with nothing else installed.
+A learning-focused web application vulnerability scanner built with Spring Boot and a
+React dashboard, mapped to the OWASP Top 10 (2021). It ships with a deliberately
+vulnerable demo site, so a scan works right away with nothing else installed.
+
+![Dashboard](docs/screenshots/dashboard.png)
 
 > **For educational use only.** Only scan applications you own or intentionally
 > vulnerable targets such as DVWA. The scanner can only scan targets that the
@@ -20,7 +22,9 @@ up to commit `3de356d`) to Java 21 and Spring Boot 4.1.
 - Reflected XSS detection with a random marker per scan (OWASP A03:2021)
 - CSRF token detection on POST forms (OWASP A01:2021)
 - Outdated and end-of-life JavaScript library detection from version ranges (OWASP A06:2021)
-- HTML report with a summary dashboard and finding cards, plus a JSON API
+- React dashboard: KPIs and charts, live scan progress, filterable findings, finding
+  details, history, dark and light themes
+- Asynchronous JSON API ([docs/API.md](docs/API.md)) and a printable HTML report
 - DVWA login support
 - Built-in vulnerable demo site at `/demo/`, served only to the scanner itself
 
@@ -28,15 +32,18 @@ up to commit `3de356d`) to Java 21 and Spring Boot 4.1.
 
 ## Run it
 
-Requirements: Java 21 and Maven 3.9+ (or only Docker).
+Requirements: Java 21 and Maven 3.9+ (or only Docker). Maven downloads its own copy
+of Node into `frontend/node` to build the dashboard; nothing needs to be installed
+globally.
 
 ```bash
 git clone https://github.com/Samahith72/web-vulnerable-scanner.git
 cd web-vulnerable-scanner
-mvn spring-boot:run
+mvn package -DskipTests
+java -jar target/web-vulnerable-scanner.jar
 ```
 
-Open <http://localhost:8080>, choose **demo** in the dropdown and click **Scan**.
+Open <http://localhost:8080> and click **Run demo scan**.
 
 With Docker:
 
@@ -47,31 +54,51 @@ docker run --rm -p 8080:8080 web-vulnerable-scanner
 
 The server listens on `$PORT` (default 8080).
 
-### API
+### Work on the dashboard
+
+The React app lives in [`frontend/`](frontend/). Run the backend, then Vite's dev server,
+which proxies `/api` to it and reloads on save:
 
 ```bash
-# List the allowed targets
-curl http://localhost:8080/api/targets
+mvn spring-boot:run -Dspring-boot.run.arguments=--scanner.demo-latency=150ms   # terminal 1
+cd frontend && export PATH="$PWD/node:$PATH"                                   # terminal 2
+npm run dev        # http://localhost:5173
+```
 
-# Run a scan (synchronous); returns the JSON report
+`--scanner.demo-latency` slows the built-in demo site so the live progress view is
+visible; leave it off otherwise. For a backend-only build, skip the frontend with
+`mvn verify -Dskip.npm -Dskip.installnodenpm`.
+
+### API
+
+Scans run in the background: `POST` returns `202` with an id, and the client polls the
+scan until it finishes. The full reference, with every type and error, is in
+[docs/API.md](docs/API.md).
+
+```bash
 curl -X POST http://localhost:8080/api/scans \
-     -H 'Content-Type: application/json' \
-     -d '{"targetName": "demo"}'
+     -H 'Content-Type: application/json' -d '{"targetName": "demo"}'
+# {"id":"3f2a…","status":"QUEUED"}
 
-# The HTML report of a scan
-open http://localhost:8080/api/scans/<id>/report
+curl http://localhost:8080/api/scans/3f2a…                      # status, progress, findings when done
+curl 'http://localhost:8080/api/scans/3f2a…/findings?severity=High'
+open http://localhost:8080/api/scans/3f2a…/report                # HTML report
 ```
 
 | Method and path | Result |
 |---|---|
-| `GET /api/targets` | Configured targets |
-| `POST /api/scans` `{"targetName": "..."}` | `201` and the JSON report. `400` for a target that is not configured, `429` when rate-limited, `503` when all scan slots are busy |
-| `GET /api/scans` | Recent scans |
-| `GET /api/scans/{id}` | JSON report |
-| `GET /api/scans/{id}/report` | HTML report |
+| `POST /api/scans` `{"targetName", "profile"?}` | `202` `{id, status: "QUEUED"}`. `400` for an unknown target or profile, `429` when rate-limited, `503` when the scanner is busy |
+| `GET /api/scans?page=&size=&target=&status=` | Scan summaries, newest first |
+| `GET /api/scans/{id}` | Status, progress and summary; findings once finished |
+| `GET /api/scans/{id}/findings?severity=&owasp=&q=` | Filtered findings |
+| `GET /api/scans/{id}/findings/{findingId}` | One finding |
+| `GET /api/scans/{id}/report` | HTML report (`409` while running) |
+| `GET /api/targets` | Target names and descriptions (never URLs or credentials) |
+| `GET /api/meta` | Version, uptime, retained scans, limits |
 | `GET /actuator/health` | Health check |
 
-The last 50 scans are kept in memory; nothing is written to disk.
+The last 50 scans are kept in memory; nothing is written to disk, and history resets
+when the server restarts.
 
 ### Configure targets
 
@@ -126,12 +153,29 @@ level to **Low** before scanning.
 mvn verify
 ```
 
-This runs the unit tests (JUnit 5 with OkHttp MockWebServer), the MockMvc
-controller tests and an end-to-end `@SpringBootTest` that starts the server on a
-random port and scans the demo site. It expects XSS, CSRF, JavaScript library and
-header findings. All 39 test cases of the Python version are ported; the other
-tests cover the SSRF policy, report escaping, rate limits and the bug fixes listed in
-[ARCHITECTURE.md](docs/ARCHITECTURE.md#changes-from-the-python-version).
+This runs:
+
+- **Backend:** unit tests (JUnit 5 with OkHttp MockWebServer), MockMvc tests for every
+  API endpoint, and an end-to-end `@SpringBootTest` that starts the server on a random
+  port and scans the demo site, expecting XSS, CSRF, JavaScript library and header
+  findings. All 39 test cases of the Python version are ported; the others cover the
+  SSRF policy, report escaping, rate limits, the SPA fallback and the bug fixes listed
+  in [ARCHITECTURE.md](docs/ARCHITECTURE.md#changes-from-the-python-version).
+- **Frontend:** `tsc --noEmit`, ESLint (which forbids `dangerouslySetInnerHTML` and raw
+  HTML assignment), Prettier, the Vite build, and Vitest with Testing Library, using
+  MSW to stand in for the API.
+
+Browser tests run with Playwright against the packaged jar:
+
+```bash
+mvn package -DskipTests
+cd frontend && export PATH="$PWD/node:$PATH"
+npx playwright install chromium   # once
+npm run e2e          # demo scan from the dashboard → progress → result → High filter
+                     # → finding → JSON download; fails on any CSP violation or
+                     # serious axe accessibility issue
+npm run screenshots  # regenerates docs/screenshots/*.png
+```
 
 ---
 
@@ -139,10 +183,13 @@ tests cover the SSRF policy, report escaping, rate limits and the bug fixes list
 
 The scanner is designed to run on the public internet.
 
-- **Image:** a multi-stage [`Dockerfile`](Dockerfile) builds with Maven and runs on
-  the Temurin 21 JRE as a non-root user.
+- **Image:** a multi-stage [`Dockerfile`](Dockerfile) builds the backend and the
+  dashboard with Maven (Node exists only in the build stage) and runs on the Temurin 21
+  JRE as a non-root user.
 - **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `mvn verify`
-  and a Docker build on every push and pull request. On a push to `main` it also
+  (backend and frontend), a Docker build and the Playwright suite on every push and pull
+  request. The Playwright report, failure traces and fresh screenshots are uploaded as
+  build artifacts. On a push to `main` it also
   pushes the image to `ghcr.io/samahith72/web-vulnerable-scanner` (tags `latest` and
   `sha-…`) and then calls the `RENDER_DEPLOY_HOOK_URL` secret.
 - **Render:** [`render.yaml`](render.yaml) defines a Docker web service with the
@@ -160,7 +207,7 @@ Render builds the image from the `Dockerfile` when the hook is called. The GHCR 
 is the same build, published for running elsewhere.
 
 Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) proposes weekly
-updates for Maven, GitHub Actions and the Docker base images.
+updates for Maven, npm, GitHub Actions and the Docker base images.
 
 ---
 
@@ -171,15 +218,15 @@ network it runs in. These controls prevent that:
 
 | Risk | Control |
 |---|---|
-| Scanning arbitrary sites | Only the targets in `scanner.targets` can be scanned. The UI offers a dropdown and the API accepts a target **name**, never a URL. |
+| Scanning arbitrary sites | Only the targets in `scanner.targets` can be scanned. The UI offers target cards and the API accepts a target **name**, never a URL. `/api/targets` never returns URLs or credentials. |
 | SSRF to internal services or cloud metadata | Every request, every redirect hop and every crawled link is checked by `UrlPolicy`. Loopback, private (RFC 1918), link-local (including `169.254.169.254`), carrier-grade NAT, unique-local IPv6 and other non-public addresses are blocked, as are user-info, non-http(s) schemes and encoded `../` tricks. |
 | Redirects off the target | Automatic redirects are off. The client follows them itself, re-checking each `Location` against the policy, and stops at 5 hops. |
 | Crawling outside the target | Same scheme, host and port as the target, inside its path prefix, at most 30 pages. Logout links and configured `exclude-paths` are never requested. |
 | Destructive form submissions | Forms with password fields are never submitted, so a scan cannot change the target's credentials. |
 | Resource exhaustion | Connect (5 s), request (10 s) and per-scan (90 s) timeouts, a 2 MB cap per response, at most 2 concurrent scans, and 5 scans per client every 10 minutes. |
 | The demo site being public | `/demo/**` is served only when the TCP peer (`request.getRemoteAddr()`) is loopback, which is only true for the scanner itself. `server.forward-headers-strategy=none` makes sure an `X-Forwarded-For` header cannot fake that. Everyone else gets a 404. |
-| XSS in the scanner's own report | Reports are rendered with Thymeleaf `th:text`, which escapes HTML. Reflected payloads show as text. |
-| Clickjacking, sniffing, injected scripts on the scanner | Every scanner page sends `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Only `/demo/**` omits them, on purpose. |
+| XSS in the scanner's own UI and report | The dashboard renders all target-provided text (URLs, payloads, descriptions) as React text; an ESLint rule forbids `dangerouslySetInnerHTML`. Affected URLs are shown as text, never as links to the target. The HTML report uses Thymeleaf `th:text`, which escapes HTML. |
+| Clickjacking, sniffing, injected scripts on the scanner | Every scanner page sends a strict `Content-Security-Policy` (`default-src 'none'; script-src 'self'; style-src 'self'; …; frame-ancestors 'none'`, no inline scripts or styles, fonts self-hosted), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. The Playwright suite fails on any CSP violation. Only `/demo/**` omits these headers, on purpose. |
 
 Known limits:
 
@@ -207,9 +254,18 @@ web-vulnerable-scanner/
 │   ├── dependabot.yml
 │   └── workflows/ci.yml
 ├── docs/
+│   ├── API.md                # the JSON API
 │   ├── ARCHITECTURE.md
 │   ├── OWASP_MAPPING.md
-│   └── screenshots/          # from the Python phases
+│   └── screenshots/          # dashboard (Playwright) and the Python phases
+├── frontend/                 # React 19 + TypeScript + Vite dashboard
+│   ├── src/
+│   │   ├── api/              # DTO types, fetch client, TanStack Query hooks
+│   │   ├── hooks/            # useScanProgress (polling, SSE-ready), useStartScan, theme
+│   │   ├── components/       # layout, tables, badges, charts (Recharts), toasts
+│   │   ├── pages/            # Dashboard, NewScan, Scan, Finding, History, About
+│   │   └── test/             # MSW server, fixtures, render helper
+│   └── e2e/                  # Playwright tests and screenshot capture
 └── src/
     ├── main/java/com/samahith/scanner/
     │   ├── ScannerApplication.java
@@ -217,22 +273,36 @@ web-vulnerable-scanner/
     │   ├── target/           # TargetRegistry: the allow-list
     │   ├── http/             # UrlPolicy (SSRF guard), ScanHttpClient
     │   ├── check/            # header, crawler, DVWA auth, XSS, CSRF, JS libraries
-    │   ├── scan/             # ScanService, ScanGuard (limits), ScanStore
+    │   ├── scan/             # ScanService (async), ScanRun, ScanGuard (limits), ScanStore
     │   ├── report/           # ReportRenderer (Thymeleaf)
-    │   ├── web/              # API and UI controllers, security headers
+    │   ├── web/              # API controllers, SPA fallback, security headers
+    │   │   └── dto/          # JSON records of the API
     │   └── demo/             # the vulnerable demo site and its loopback filter
     ├── main/resources/
     │   ├── application.yml
     │   ├── js-vulnerabilities.json
-    │   ├── templates/        # index.html, report.html
-    │   └── static/css/
+    │   ├── templates/        # report.html
+    │   └── static/css/       # report styles (the dashboard is built into static/)
     └── test/java/...
 ```
 
 ## Screenshots
 
-Screenshots of the six phases of the original Python version are in
-[`docs/screenshots/`](docs/screenshots/).
+Captured by Playwright from the packaged app (`npm run screenshots`).
+
+| | |
+|---|---|
+| **Dashboard** ![Dashboard](docs/screenshots/dashboard.png) | **Dashboard, light theme** ![Dashboard in the light theme](docs/screenshots/dashboard-light.png) |
+| **New scan** ![New scan](docs/screenshots/new-scan.png) | **Live progress** ![Scan in progress](docs/screenshots/scan-progress.png) |
+| **Scan result** ![Scan result](docs/screenshots/scan-detail.png) | **Finding** ![Finding detail](docs/screenshots/finding-detail.png) |
+| **History** ![History](docs/screenshots/history.png) | **About** ![About](docs/screenshots/about.png) |
+
+On a phone the sidebar becomes a top bar:
+
+<img src="docs/screenshots/scan-detail-mobile.png" alt="Scan result on a phone" width="300">
+
+Screenshots of the six phases of the original Python version (`phase*.png`) are in the
+same folder.
 
 ## License
 

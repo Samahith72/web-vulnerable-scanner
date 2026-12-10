@@ -14,6 +14,7 @@ import org.springframework.util.unit.DataSize;
  * @param targets              the only sites the scanner will ever scan
  * @param maxPages             upper bound on pages crawled per scan
  * @param maxConcurrentScans   scans allowed to run at the same time
+ * @param maxQueuedScans       accepted scans allowed to wait for a free slot; beyond that the scanner is busy
  * @param retainedScans        finished scans kept in memory
  * @param allowPrivateNetworks allow targets on private/loopback/link-local addresses;
  *                             for local development against e.g. DVWA only, never in public hosting
@@ -25,6 +26,7 @@ public record ScannerProperties(
         @DefaultValue List<Target> targets,
         @DefaultValue("30") int maxPages,
         @DefaultValue("2") int maxConcurrentScans,
+        @DefaultValue("4") int maxQueuedScans,
         @DefaultValue("50") int retainedScans,
         @DefaultValue("false") boolean allowPrivateNetworks,
         @DefaultValue Http http,

@@ -1,0 +1,6 @@
+# Installed by frontend-maven-plugin
+node/
+node_modules/
+# Playwright
+playwright-report/
+test-results/

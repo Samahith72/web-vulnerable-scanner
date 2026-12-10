@@ -45,6 +45,14 @@ public class Crawler {
     }
 
     public CrawlResult crawl(ScanHttpClient http, URI start, int maxPages) {
+        return crawl(http, start, maxPages, url -> { });
+    }
+
+    /**
+     * @param onPageVisited called with each URL as soon as it has been fetched, for progress reporting
+     */
+    public CrawlResult crawl(ScanHttpClient http, URI start, int maxPages,
+                             java.util.function.Consumer<String> onPageVisited) {
         UrlPolicy policy = http.policy();
         Set<String> visited = new LinkedHashSet<>();
         Set<String> queued = new LinkedHashSet<>();
@@ -67,6 +75,7 @@ public class Crawler {
                 continue; // skip pages that fail to load or are blocked by the policy
             }
             visited.add(url.toString());
+            onPageVisited.accept(url.toString());
             if (!response.isHtml()) {
                 continue;
             }

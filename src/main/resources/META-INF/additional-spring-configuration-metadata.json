@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "scanner.demo-latency",
+      "type": "java.time.Duration",
+      "defaultValue": "0ms",
+      "description": "Delay added to each response of the built-in demo site (at most 2s), so a demo scan lasts long enough to watch its progress. Used by the end-to-end tests and screenshots."
+    }
+  ]
+}

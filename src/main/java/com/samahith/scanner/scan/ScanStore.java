@@ -13,12 +13,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Keeps the most recent scans in memory; older ones are dropped. Nothing is persisted.
+ * Keeps the most recent scans in memory, oldest dropped first. Nothing is persisted, so
+ * history resets when the application restarts.
  */
 @Component
 public class ScanStore {
 
-    private final Map<UUID, ScanReport> reports;
+    private final int capacity;
+    private final Map<UUID, ScanRun> runs;
 
     @Autowired
     public ScanStore(ScannerProperties properties) {
@@ -26,26 +28,35 @@ public class ScanStore {
     }
 
     public ScanStore(int capacity) {
-        this.reports = new LinkedHashMap<>() {
+        this.capacity = capacity;
+        this.runs = new LinkedHashMap<>() {
             @Override
-            protected boolean removeEldestEntry(Map.Entry<UUID, ScanReport> eldest) {
+            protected boolean removeEldestEntry(Map.Entry<UUID, ScanRun> eldest) {
                 return size() > capacity;
             }
         };
     }
 
-    public synchronized void save(ScanReport report) {
-        reports.put(report.id(), report);
+    public synchronized void save(ScanRun run) {
+        runs.put(run.id(), run);
     }
 
-    public synchronized Optional<ScanReport> find(UUID id) {
-        return Optional.ofNullable(reports.get(id));
+    public synchronized Optional<ScanRun> find(UUID id) {
+        return Optional.ofNullable(runs.get(id));
     }
 
     /** Newest first. */
-    public synchronized List<ScanReport> recent() {
-        List<ScanReport> list = new ArrayList<>(reports.values());
+    public synchronized List<ScanRun> recent() {
+        List<ScanRun> list = new ArrayList<>(runs.values());
         Collections.reverse(list);
         return list;
+    }
+
+    public synchronized int size() {
+        return runs.size();
+    }
+
+    public int capacity() {
+        return capacity;
     }
 }
