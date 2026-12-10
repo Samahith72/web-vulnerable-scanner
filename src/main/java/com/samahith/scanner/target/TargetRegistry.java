@@ -58,7 +58,7 @@ public class TargetRegistry {
     /** Targets in configuration order, for the UI and API. */
     public List<TargetInfo> list() {
         return targets.values().stream()
-                .map(t -> new TargetInfo(t.name(), t.description(), t.demo() ? DEMO_PATH : t.url(), t.auth()))
+                .map(t -> new TargetInfo(t.name(), t.description(), t.demo() ? DEMO_PATH : t.url(), t.auth(), t.demo()))
                 .toList();
     }
 
@@ -82,7 +82,7 @@ public class TargetRegistry {
         return URI.create("http://127.0.0.1:" + Integer.parseInt(port) + DEMO_PATH);
     }
 
-    /** Public view of a target. */
-    public record TargetInfo(String name, String description, String url, AuthType auth) {
+    /** A configured target without its credentials. Its URL is for server-side use only. */
+    public record TargetInfo(String name, String description, String url, AuthType auth, boolean demo) {
     }
 }

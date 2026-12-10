@@ -12,7 +12,7 @@ import com.samahith.scanner.check.Finding;
 import com.samahith.scanner.check.Severity;
 
 /**
- * The result of one scan, as returned by the API and rendered in the HTML report.
+ * A finished scan as the HTML report renders it. The JSON API uses the DTOs in web.dto.
  *
  * @param findings sorted High, Medium, Low, Error
  * @param summary  number of findings per severity, in severity order
@@ -55,13 +55,5 @@ public record ScanReport(
         Map<String, Integer> byLabel = new LinkedHashMap<>();
         counts.forEach((s, n) -> byLabel.put(s.label(), n));
         return byLabel;
-    }
-
-    /** Short listing entry. */
-    public record Summary(UUID id, String targetName, Instant startedAt, int totalFindings, Map<String, Integer> summary) {
-    }
-
-    public Summary toSummary() {
-        return new Summary(id, targetName, startedAt, findings.size(), summary);
     }
 }
