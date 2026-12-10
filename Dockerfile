@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ----
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 # Node (downloaded by frontend-maven-plugin) needs libatomic.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libatomic1 \
