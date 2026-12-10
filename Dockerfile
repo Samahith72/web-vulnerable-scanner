@@ -20,7 +20,7 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 # ---- runtime ----
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:24-jre
 RUN groupadd --system app && useradd --system --gid app --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/target/web-vulnerable-scanner.jar app.jar
