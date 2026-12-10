@@ -220,6 +220,7 @@ network it runs in. These controls prevent that:
 |---|---|
 | Scanning arbitrary sites | Only the targets in `scanner.targets` can be scanned. The UI offers target cards and the API accepts a target **name**, never a URL. `/api/targets` never returns URLs or credentials. |
 | SSRF to internal services or cloud metadata | Every request, every redirect hop and every crawled link is checked by `UrlPolicy`. Loopback, private (RFC 1918), link-local (including `169.254.169.254`), carrier-grade NAT, unique-local IPv6 and other non-public addresses are blocked, as are user-info, non-http(s) schemes and encoded `../` tricks. |
+| DNS rebinding | `UrlPolicy` checks a host's addresses, and Java's `HttpClient` resolves the host again when it connects. A JVM-wide `InetAddressResolverProvider` applies the same rule to that second lookup while a scan request is in flight, so a DNS server cannot answer with a public address first and `169.254.169.254` second. The app refuses to start if the provider is not installed. |
 | Redirects off the target | Automatic redirects are off. The client follows them itself, re-checking each `Location` against the policy, and stops at 5 hops. |
 | Crawling outside the target | Same scheme, host and port as the target, inside its path prefix, at most 30 pages. Logout links and configured `exclude-paths` are never requested. |
 | Destructive form submissions | Forms with password fields are never submitted, so a scan cannot change the target's credentials. |
@@ -230,10 +231,6 @@ network it runs in. These controls prevent that:
 
 Known limits:
 
-- **DNS rebinding.** The policy resolves a host before each request, but Java's
-  `HttpClient` resolves it again when it connects. A hostile DNS server could
-  answer differently the second time. Since targets come from server configuration,
-  only point targets at domains whose DNS you trust.
 - **Rate limits behind a proxy.** With `scanner.rate-limit.client-ip-header` unset,
   all clients behind one proxy share a limit. `render.yaml` sets it to
   `X-Forwarded-For` (right-most entry). This header is used only for rate limiting,

@@ -105,12 +105,18 @@ public final class UrlPolicy {
             throw new PolicyViolationException(uri, "host does not resolve");
         }
         for (InetAddress address : addresses) {
-            boolean permitted = !isRestricted(address) || allowPrivate
-                    || allowLoopback && address.isLoopbackAddress();
-            if (!permitted) {
+            if (!permits(address)) {
                 throw new PolicyViolationException(uri, "address " + address.getHostAddress() + " is not public");
             }
         }
+    }
+
+    /**
+     * Whether this target may connect to {@code address}. Also enforced at connect time by
+     * {@link ScanAddressGuard}, so a second DNS answer cannot differ from the checked one.
+     */
+    public boolean permits(InetAddress address) {
+        return !isRestricted(address) || allowPrivate || allowLoopback && address.isLoopbackAddress();
     }
 
     private String scopeViolation(URI uri) {
