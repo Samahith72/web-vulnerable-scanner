@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: web-vulnerable-scanner
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    # Deploys are triggered by CI (RENDER_DEPLOY_HOOK_URL) after tests pass on main.
+    autoDeploy: false
+    envVars:
+      # Render's proxy appends the client address to X-Forwarded-For; the right-most entry
+      # is used for per-client rate limiting only. Access control never trusts it.
+      - key: SCANNER_RATE_LIMIT_CLIENT_IP_HEADER
+        value: X-Forwarded-For
