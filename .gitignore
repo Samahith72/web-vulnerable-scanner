@@ -1,39 +1,14 @@
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-*.pyc
-.Python
-
-# Virtual environment
-venv/
-env/
-.env
-.venv
-
-# Distribution / packaging
-build/
-dist/
-*.egg-info/
-*.egg
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-
-# Reports (generated at runtime — not committed)
-reports/*.html
-reports/*.pdf
+# Maven
+/target/
+!.mvn/wrapper/maven-wrapper.jar
 
 # IDE / editor
-.vscode/
 .idea/
+*.iml
+.vscode/
 *.swp
 *.swo
-*.DS_Store
+.DS_Store
 
 # Logs
 *.log
@@ -41,3 +16,9 @@ reports/*.pdf
 # Environment variables
 .env
 .env.local
+
+# Python (the pre-2.0 implementation lives in git history)
+__pycache__/
+*.py[cod]
+venv/
+.venv/
