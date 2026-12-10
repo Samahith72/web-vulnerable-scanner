@@ -8,6 +8,14 @@ updates:
       spring-boot:
         patterns:
           - "org.springframework.boot*"
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend-dev:
+        dependency-type: development
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
