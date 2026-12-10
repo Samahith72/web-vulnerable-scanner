@@ -1,6 +1,10 @@
 spring:
   application:
     name: web-vulnerable-scanner
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
   threads:
     virtual:
       enabled: true
@@ -11,9 +15,6 @@ server:
   # TCP peer (request.getRemoteAddr()) is loopback, and a forwarded header must not be
   # able to fake that.
   forward-headers-strategy: none
-  error:
-    include-message: never
-    include-stacktrace: never
 
 management:
   endpoints:
