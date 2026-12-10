@@ -61,8 +61,7 @@ public class ScanApiController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ScanAcceptedDto> start(@Valid @RequestBody CreateScanRequest request,
                                                  HttpServletRequest http) {
-        ScanRun run = scanService.submit(request.targetName(), request.profile(), clientIp.resolve(http));
-        ScanSnapshot s = run.snapshot();
+        ScanSnapshot s = scanService.submit(request.targetName(), request.profile(), clientIp.resolve(http));
         return ResponseEntity.accepted()
                 .location(URI.create("/api/scans/" + s.id()))
                 .body(new ScanAcceptedDto(s.id(), s.status().name()));

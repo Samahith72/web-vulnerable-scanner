@@ -76,7 +76,7 @@ class ScanApiControllerTest {
         @Test
         void returns202WithIdAndQueuedStatus() throws Exception {
             ScanRun run = ScanRunFixtures.queued("demo");
-            when(scanService.submit(eq("demo"), isNull(), any())).thenReturn(run);
+            when(scanService.submit(eq("demo"), isNull(), any())).thenReturn(run.snapshot());
 
             mvc.perform(post("/api/scans").contentType(MediaType.APPLICATION_JSON).content(DEMO))
                     .andExpect(status().isAccepted())
@@ -88,7 +88,7 @@ class ScanApiControllerTest {
         @Test
         void passesTheProfile() throws Exception {
             ScanRun run = ScanRunFixtures.queued("demo");
-            when(scanService.submit(eq("demo"), eq("QUICK"), any())).thenReturn(run);
+            when(scanService.submit(eq("demo"), eq("QUICK"), any())).thenReturn(run.snapshot());
 
             mvc.perform(post("/api/scans").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"targetName\":\"demo\",\"profile\":\"QUICK\"}"))

@@ -67,7 +67,7 @@ public class ScanService {
      * @throws ScanExceptions.RateLimitedException         if the client is over its rate limit
      * @throws ScanExceptions.ScannerBusyException         if too many scans are running or queued
      */
-    public ScanRun submit(String targetName, String profileName, String clientId) {
+    public ScanSnapshot submit(String targetName, String profileName, String clientId) {
         ScanTarget target = targets.resolve(targetName).orElseThrow(ScanExceptions.UnknownTargetException::new);
         ScanProfile profile = ScanProfile.parse(profileName).orElseThrow(() ->
                 new ScanExceptions.ProfileUnavailableException("Unknown profile. Use QUICK."));
@@ -79,13 +79,17 @@ public class ScanService {
         ScanRun run = new ScanRun(UUID.randomUUID(), target.name(), target.baseUri().toString(), profile,
                 ScanPhase.planFor(target.auth() != AuthType.NONE), clock);
         store.save(run);
+        // Taken before the scan is handed over: a fast scan may already have moved on by the
+        // time the caller reads it, and the caller reports what was accepted.
+        ScanSnapshot accepted = run.snapshot();
         try {
             executor.execute(() -> execute(run, target, permit));
         } catch (RejectedExecutionException e) {
             permit.close();
             run.fail("The scanner is shutting down.");
+            return run.snapshot();
         }
-        return run;
+        return accepted;
     }
 
     private void execute(ScanRun run, ScanTarget target, ScanGuard.Permit permit) {
