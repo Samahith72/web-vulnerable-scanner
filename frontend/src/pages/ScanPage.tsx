@@ -13,7 +13,7 @@ import { PhaseStepper } from '../components/PhaseStepper';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useElapsed } from '../hooks/useElapsed';
 import { useScanProgress } from '../hooks/useScanProgress';
-import { formatDateTime, formatDuration, shortId } from '../lib/format';
+import { formatCompactDateTime, formatDateTime, formatDuration, shortId } from '../lib/format';
 import { owaspShortId } from '../lib/owasp';
 import { PHASE_DESCRIPTIONS } from '../lib/phases';
 import { SEVERITIES, SEVERITY_CLASSES, countFor, isSeverity } from '../lib/severity';
@@ -242,9 +242,19 @@ function ResultView({ scan }: { scan: Scan }) {
               <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 Finished
               </dt>
-              <dd className="mt-1 flex items-center gap-1 text-sm">
-                <Clock className="size-4 text-slate-400" aria-hidden="true" />
-                {formatDateTime(scan.finishedAt)}
+              <dd className="mt-1 flex items-center gap-1 text-sm whitespace-nowrap">
+                <Clock className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+                {scan.finishedAt ? (
+                  <time
+                    dateTime={scan.finishedAt}
+                    title={formatDateTime(scan.finishedAt)}
+                    className="font-mono tabular-nums"
+                  >
+                    {formatCompactDateTime(scan.finishedAt)}
+                  </time>
+                ) : (
+                  '—'
+                )}
               </dd>
             </div>
           </dl>

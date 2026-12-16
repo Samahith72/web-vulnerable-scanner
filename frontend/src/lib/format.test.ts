@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatRelative, formatSeconds, shortId } from './format';
+import { formatCompactDateTime, formatDuration, formatRelative, formatSeconds, shortId } from './format';
 
 describe('format', () => {
   it('formats durations at each scale', () => {
@@ -22,6 +22,12 @@ describe('format', () => {
     expect(formatRelative('2026-12-10T11:55:00Z', now)).toBe('5 min ago');
     expect(formatRelative('2026-12-10T10:00:00Z', now)).toBe('2 h ago');
     expect(formatRelative(null, now)).toBe('—');
+  });
+
+  it('formats compact date-times without the year', () => {
+    expect(formatCompactDateTime('2026-12-10T16:55:43Z', 'en-US', 'UTC')).toBe('Dec 10, 16:55:43');
+    expect(formatCompactDateTime('2026-12-10T04:05:06Z', 'en-US', 'UTC')).toBe('Dec 10, 04:05:06');
+    expect(formatCompactDateTime(null)).toBe('—');
   });
 
   it('shortens scan ids', () => {
