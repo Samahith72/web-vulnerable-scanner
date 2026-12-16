@@ -19,7 +19,7 @@
     "screenshots": "E2E_MAX_SCANS=5 E2E_DEMO_LATENCY=400ms playwright test --project=screenshots"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/inter": "5.3.2",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@tanstack/react-query": "5.108.7",
     "lucide-react": "1.89.0",
