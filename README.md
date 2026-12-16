@@ -186,25 +186,33 @@ The scanner is designed to run on the public internet.
 - **Image:** a multi-stage [`Dockerfile`](Dockerfile) builds the backend and the
   dashboard with Maven (Node exists only in the build stage) and runs on the Temurin 21
   JRE as a non-root user.
-- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `mvn verify`
-  (backend and frontend), a Docker build and the Playwright suite on every push and pull
-  request. The Playwright report, failure traces and fresh screenshots are uploaded as
-  build artifacts. On a push to `main` it also
-  pushes the image to `ghcr.io/samahith72/web-vulnerable-scanner` (tags `latest` and
-  `sha-…`) and then calls the `RENDER_DEPLOY_HOOK_URL` secret.
-- **Render:** [`render.yaml`](render.yaml) defines a Docker web service with the
-  health check at `/actuator/health` and auto-deploy off, so only CI deploys,
-  and only after the tests pass.
+- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests
+  and on pushes to `main` (so a pull request is tested once, not twice). Each run does
+  `mvn verify` (backend and frontend), a Docker build and the Playwright suite, and
+  uploads the Playwright report, failure traces and fresh screenshots as artifacts.
+- **Publish:** on `main`, after the tests pass, CI pushes the image to
+  `ghcr.io/samahith72/web-vulnerable-scanner` (tags `sha-<commit>` and `latest`), pulls it
+  back by digest and smoke-tests it (health check, the dashboard, a demo scan), then calls
+  the Render deploy hook with `?imgURL=ghcr.io/samahith72/web-vulnerable-scanner:sha-<commit>`.
+- **Render:** [`render.yaml`](render.yaml) defines an image-backed web service: Render
+  never builds the code itself, it runs the exact image CI tested. The health check is at
+  `/actuator/health`, and auto-deploy is off, so only CI deploys.
 
 One-time setup:
 
-1. In Render, create a Blueprint from this repository (it reads `render.yaml`).
-2. Copy the service's deploy hook URL (Settings → Deploy Hook).
-3. In GitHub, add it as the repository secret `RENDER_DEPLOY_HOOK_URL`
+1. Merge to `main` once so CI publishes the first image (the deploy step is skipped
+   until the secret below exists).
+2. Make the image public so Render can pull it without credentials: on GitHub, open your
+   profile → **Packages** → `web-vulnerable-scanner` → **Package settings** →
+   **Change visibility** → **Public**. (To keep it private instead, add a GHCR registry
+   credential in Render, using a GitHub token with `read:packages`, and select it on the
+   service.)
+3. In Render, create a Blueprint from this repository (it reads `render.yaml`).
+4. Copy the service's deploy hook URL (Settings → Deploy Hook).
+5. In GitHub, add it as the repository secret `RENDER_DEPLOY_HOOK_URL`
    (Settings → Secrets and variables → Actions).
 
-Render builds the image from the `Dockerfile` when the hook is called. The GHCR image
-is the same build, published for running elsewhere.
+To roll back, redeploy an earlier `sha-…` tag from the Render dashboard.
 
 Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) proposes weekly
 updates for Maven, npm, GitHub Actions and the Docker base images.

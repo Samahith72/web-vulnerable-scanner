@@ -1,7 +1,10 @@
 name: CI
 
+# Pull requests are tested once (no second run for the push to their branch); main is
+# tested again after merging, and only main publishes and deploys.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -130,6 +133,7 @@ jobs:
             type=raw,value=latest
 
       - name: Push to GHCR
+        id: push
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -138,13 +142,48 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
 
+      # The sha-<commit> tag of the image just pushed. Render deploys this exact image
+      # instead of building its own, so what runs is what was tested.
+      - name: Resolve the image to deploy
+        id: image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          ref=$(printf '%s\n' "$TAGS" | grep ':sha-' | head -n1)
+          test -n "$ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Image: $ref (${{ steps.push.outputs.digest }})"
+
+      - name: Smoke-test the pushed image
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          image="${IMAGE_REF%%:*}@${DIGEST}"
+          docker run -d --name smoke -p 8080:8080 "$image"
+          for i in $(seq 1 60); do curl -fsS localhost:8080/actuator/health > /dev/null && break; sleep 2; done
+          curl -fsS localhost:8080/actuator/health
+          curl -fsS -o /dev/null localhost:8080/scans/new
+          id=$(curl -fsS -X POST -H 'Content-Type: application/json' -d '{"targetName":"demo"}' \
+                 localhost:8080/api/scans | jq -r .id)
+          for i in $(seq 1 60); do
+            state=$(curl -fsS "localhost:8080/api/scans/$id" | jq -r .status)
+            [ "$state" = QUEUED ] || [ "$state" = RUNNING ] || break
+            sleep 2
+          done
+          echo "Demo scan: $state"
+          docker rm -f smoke > /dev/null
+          [ "$state" = COMPLETED ]
+
       - name: Trigger Render deploy
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
             echo "::warning::RENDER_DEPLOY_HOOK_URL is not set; skipping deploy."
             exit 0
           fi
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
-          echo "Render deploy triggered."
+          # -G puts imgURL in the query string (url-encoded); -X POST keeps the method.
+          curl -fsS -X POST -G --data-urlencode "imgURL=$IMAGE_REF" "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+          echo "Render deploy triggered for $IMAGE_REF."

@@ -1,9 +1,14 @@
 services:
   - type: web
     name: web-vulnerable-scanner
-    runtime: docker
+    # Render runs the image CI built and tested; it never builds its own. CI's deploy hook
+    # call passes the exact sha-<commit> tag (?imgURL=...), so :latest below is only the
+    # image used when the service is first created. The GHCR package must be public, or
+    # Render needs registry credentials (see README, Deploy).
+    runtime: image
+    image:
+      url: ghcr.io/samahith72/web-vulnerable-scanner:latest
     plan: free
-    dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
     # Deploys are triggered by CI (RENDER_DEPLOY_HOOK_URL) after tests pass on main.
     autoDeploy: false
