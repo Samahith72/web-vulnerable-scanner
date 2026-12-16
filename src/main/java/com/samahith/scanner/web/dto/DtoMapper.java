@@ -65,7 +65,7 @@ public final class DtoMapper {
     /** All findings of a scan with their ids, in discovery order. */
     public static List<FindingDto> findings(ScanSnapshot s) {
         List<Finding> list = s.findings();
-        return IntStream.range(0, list.size()).mapToObj(i -> finding(i, list.get(i))).toList();
+        return IntStream.range(0, list.size()).mapToObj(i -> finding(s, i, list.get(i))).toList();
     }
 
     /**
@@ -90,9 +90,9 @@ public final class DtoMapper {
         return findings(s).stream().filter(match).sorted(BY_SEVERITY).toList();
     }
 
-    public static FindingDto finding(int id, Finding f) {
+    public static FindingDto finding(ScanSnapshot s, int id, Finding f) {
         return new FindingDto(id, f.check(), f.severity().label(), owasp(f.owasp()), null, f.url(),
-                f.description(), f.recommendation(), null);
+                s.displayUrl(f.url()), f.description(), f.recommendation(), null);
     }
 
     public static SeverityCountsDto severityCounts(List<Finding> findings) {

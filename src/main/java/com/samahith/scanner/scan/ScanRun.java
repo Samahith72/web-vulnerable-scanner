@@ -20,6 +20,7 @@ public final class ScanRun {
     private final UUID id;
     private final String targetName;
     private final String targetUrl;
+    private final boolean demo;
     private final ScanProfile profile;
     private final List<ScanPhase> plannedPhases;
     private final Clock clock;
@@ -34,11 +35,12 @@ public final class ScanRun {
     private final List<String> pagesVisited = new ArrayList<>();
     private final List<Finding> findings = new ArrayList<>();
 
-    public ScanRun(UUID id, String targetName, String targetUrl, ScanProfile profile, List<ScanPhase> plannedPhases,
-                   Clock clock) {
+    public ScanRun(UUID id, String targetName, String targetUrl, boolean demo, ScanProfile profile,
+                   List<ScanPhase> plannedPhases, Clock clock) {
         this.id = id;
         this.targetName = targetName;
         this.targetUrl = targetUrl;
+        this.demo = demo;
         this.profile = profile;
         this.plannedPhases = List.copyOf(plannedPhases);
         this.clock = clock;
@@ -89,7 +91,7 @@ public final class ScanRun {
     }
 
     public synchronized ScanSnapshot snapshot() {
-        return new ScanSnapshot(id, targetName, targetUrl, profile, plannedPhases, status, phase, queuedAt,
+        return new ScanSnapshot(id, targetName, targetUrl, demo, profile, plannedPhases, status, phase, queuedAt,
                 startedAt, finishedAt, error, formsFound, List.copyOf(pagesVisited), List.copyOf(findings), clock.instant());
     }
 }

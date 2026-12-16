@@ -106,7 +106,7 @@ function ProgressView({ scan, findings }: { scan: Scan; findings: Finding[] }) {
                   <SeverityBadge severity={f.severity} />
                   <span className="font-medium">{f.check}</span>
                   <span className="truncate font-mono text-xs text-slate-500 dark:text-slate-400">
-                    {f.url ?? ''}
+                    {f.displayUrl ?? ''}
                   </span>
                 </li>
               ))}

@@ -119,7 +119,7 @@ public class ScanApiController {
         if (findingId < 0 || findingId >= s.findings().size()) {
             throw new ScanExceptions.FindingNotFoundException();
         }
-        return DtoMapper.finding(findingId, s.findings().get(findingId));
+        return DtoMapper.finding(s, findingId, s.findings().get(findingId));
     }
 
     /** The finished scan as a standalone HTML report (409 while it is still running). */

@@ -90,7 +90,7 @@ export function FindingPage() {
             <Field label="Affected URL">
               {/* Text only: never a link to the scanned site. */}
               <code className="block rounded-md bg-slate-100 px-2 py-1 font-mono text-xs break-all dark:bg-slate-800">
-                {f.url ?? '—'}
+                {f.displayUrl ?? '—'}
               </code>
             </Field>
           </dl>

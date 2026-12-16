@@ -98,6 +98,20 @@ class ReportRendererTest {
         }
     }
 
+    @Test
+    void demoUrlsAreShownRelativeToTheTarget() {
+        var run = com.samahith.scanner.scan.ScanRunFixtures.completedDemo(List.of(new Finding("Reflected XSS",
+                Severity.HIGH, Finding.A03, "http://127.0.0.1:8080/demo/search?q=x", "reflected", "Escape output")));
+        run.pageVisited("http://127.0.0.1:8080/demo/contact");
+
+        String html = RENDERER.render(run.snapshot().toReport());
+
+        assertThat(html).contains("<code>/demo/search?q=x</code>")
+                .contains("<code>/demo/contact</code>")
+                .doesNotContain("127.0.0.1:8080/demo/search")
+                .doesNotContain("127.0.0.1:8080/demo/contact");
+    }
+
     @Nested
     class Escaping {
 

@@ -17,7 +17,9 @@ describe('Finding page', () => {
     expect(owasp.getAttribute('href')).toMatch(/^https:\/\/owasp\.org\//);
     expect(owasp).toHaveAttribute('rel', expect.stringContaining('noopener'));
 
-    expect(screen.getByText(`http://127.0.0.1:8080/demo/search?q=${XSS_PAYLOAD}`)).toBeInTheDocument();
+    // The demo's loopback origin is dropped for display; the payload stays as text.
+    expect(screen.getByText(`/demo/search?q=${XSS_PAYLOAD}`)).toBeInTheDocument();
+    expect(screen.queryByText(/127\.0\.0\.1/)).toBeNull();
     expect(screen.queryByRole('link', { name: /127\.0\.0\.1/ })).toBeNull();
     expect(container.querySelector('script')).toBeNull();
 

@@ -16,8 +16,18 @@ public final class ScanRunFixtures {
     }
 
     public static ScanRun queued(String target) {
-        return new ScanRun(UUID.randomUUID(), target, "http://test.com/", ScanProfile.QUICK, ScanPhase.planFor(false),
-                Clock.systemUTC());
+        return new ScanRun(UUID.randomUUID(), target, "http://test.com/", false, ScanProfile.QUICK,
+                ScanPhase.planFor(false), Clock.systemUTC());
+    }
+
+    /** A finished scan of the built-in demo site, which lives on the scanner's loopback port. */
+    public static ScanRun completedDemo(List<Finding> findings) {
+        ScanRun run = new ScanRun(UUID.randomUUID(), "demo", "http://127.0.0.1:8080/demo/", true, ScanProfile.QUICK,
+                ScanPhase.planFor(false), Clock.systemUTC());
+        run.markRunning();
+        run.addFindings(findings);
+        run.finish(ScanStatus.COMPLETED);
+        return run;
     }
 
     public static ScanRun running(String target, ScanPhase phase, List<Finding> findingsSoFar) {
