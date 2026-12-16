@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { db, server } from './server';
+
+// Pages are lazy-loaded routes; on a cold run their first import can take over a second,
+// which is Testing Library's default wait. Allow more before failing a findBy*/waitFor.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom lacks these; Recharts' ResponsiveContainer and the theme hook need them.
 if (!('ResizeObserver' in globalThis)) {
