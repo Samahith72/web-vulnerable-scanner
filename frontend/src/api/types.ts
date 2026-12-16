@@ -44,6 +44,8 @@ export interface Finding {
   owasp: Owasp | null;
   cwe: string | null;
   url: string | null;
+  /** `url` for display: relative to the target (e.g. /demo/search) for the demo site. */
+  displayUrl: string | null;
   description: string;
   recommendation: string;
   evidence: Evidence | null;

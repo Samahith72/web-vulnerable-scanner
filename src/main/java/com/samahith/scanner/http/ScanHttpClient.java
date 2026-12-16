@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -30,6 +32,8 @@ import com.samahith.scanner.ScannerApplication;
  *   <li>Automatic redirects are off. Redirects are followed by hand, and each hop is
  *       checked against the {@link UrlPolicy} first.</li>
  *   <li>Connect, request and whole-scan timeouts, and a cap on bytes read per response.</li>
+ *   <li>The policy's address rule also applies when the client resolves the host to connect
+ *       ({@link ScanAddressGuard}), so DNS rebinding cannot swap in a forbidden address.</li>
  * </ul>
  */
 public class ScanHttpClient implements AutoCloseable {
@@ -38,6 +42,7 @@ public class ScanHttpClient implements AutoCloseable {
     private static final Pattern CHARSET = Pattern.compile("charset=\"?([\\w.:-]+)", Pattern.CASE_INSENSITIVE);
 
     private final HttpClient client;
+    private final ExecutorService executor;
     private final UrlPolicy policy;
     private final HttpSettings settings;
     private final Instant deadline;
@@ -46,7 +51,9 @@ public class ScanHttpClient implements AutoCloseable {
         this.policy = policy;
         this.settings = settings;
         this.deadline = Instant.now().plus(settings.scanTimeout());
+        this.executor = Executors.newVirtualThreadPerTaskExecutor();
         this.client = HttpClient.newBuilder()
+                .executor(ScanAddressGuard.propagating(policy::permits, executor))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
                 .connectTimeout(settings.connectTimeout())
@@ -133,7 +140,9 @@ public class ScanHttpClient implements AutoCloseable {
         }
         HttpResponse<InputStream> response;
         try {
-            response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            HttpRequest built = request.build();
+            response = ScanAddressGuard.with(policy::permits,
+                    () -> client.send(built, HttpResponse.BodyHandlers.ofInputStream()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted", e);
@@ -168,5 +177,6 @@ public class ScanHttpClient implements AutoCloseable {
     @Override
     public void close() {
         client.close();
+        executor.close();
     }
 }

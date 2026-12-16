@@ -19,6 +19,7 @@ import com.samahith.scanner.check.XssChecker;
 import com.samahith.scanner.config.ScannerProperties;
 import com.samahith.scanner.http.HttpSettings;
 import com.samahith.scanner.http.PolicyViolationException;
+import com.samahith.scanner.http.ScanAddressGuard;
 import com.samahith.scanner.http.ScanHttpClient;
 import com.samahith.scanner.http.UrlPolicy;
 import com.samahith.scanner.target.AuthType;
@@ -51,6 +52,8 @@ public class ScanService {
     private final Clock clock = Clock.systemUTC();
 
     public ScanService(TargetRegistry targets, ScanStore store, ScanGuard guard, ScannerProperties properties) {
+        // Scanning without the connect-time address check would reopen DNS rebinding.
+        ScanAddressGuard.requireProvider();
         this.targets = targets;
         this.store = store;
         this.guard = guard;
@@ -76,7 +79,7 @@ public class ScanService {
                     "The " + profile + " profile is not available yet. Use QUICK.");
         }
         ScanGuard.Permit permit = guard.admit(clientId);
-        ScanRun run = new ScanRun(UUID.randomUUID(), target.name(), target.baseUri().toString(), profile,
+        ScanRun run = new ScanRun(UUID.randomUUID(), target.name(), target.baseUri().toString(), target.demo(), profile,
                 ScanPhase.planFor(target.auth() != AuthType.NONE), clock);
         store.save(run);
         // Taken before the scan is handed over: a fast scan may already have moved on by the

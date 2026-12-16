@@ -25,7 +25,7 @@ function compare(a: Finding, b: Finding, key: SortKey): number {
     case 'owasp':
       return (a.owasp?.id ?? '~').localeCompare(b.owasp?.id ?? '~');
     case 'url':
-      return (a.url ?? '').localeCompare(b.url ?? '');
+      return (a.displayUrl ?? '').localeCompare(b.displayUrl ?? '');
   }
 }
 
@@ -103,9 +103,9 @@ export function FindingsTable({ scanId, findings }: { scanId: string; findings: 
               <td className="max-w-md px-3 py-2.5">
                 <span
                   className="block truncate font-mono text-xs text-slate-600 dark:text-slate-400"
-                  title={f.url ?? ''}
+                  title={f.displayUrl ?? ''}
                 >
-                  {f.url ?? '—'}
+                  {f.displayUrl ?? '—'}
                 </span>
               </td>
             </tr>

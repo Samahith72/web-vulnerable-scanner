@@ -16,6 +16,22 @@ html:not(.dark) {
   color-scheme: light;
 }
 
+/*
+ * Monospace text is code, URLs, ids and numbers: show every character as typed.
+ * JetBrains Mono's ligatures (mostly contextual alternates) would otherwise turn "://"
+ * or "->" into joined glyphs.
+ */
+.font-mono,
+code,
+kbd,
+samp,
+pre {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'calt' 0;
+}
+
 body {
   @apply bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
 }

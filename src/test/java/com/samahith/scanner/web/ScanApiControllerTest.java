@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.UUID;
 
+import com.samahith.scanner.check.Finding;
 import com.samahith.scanner.scan.ScanExceptions;
 import com.samahith.scanner.scan.ScanPhase;
 import com.samahith.scanner.scan.ScanRun;
@@ -205,6 +206,28 @@ class ScanApiControllerTest {
                     .andExpect(jsonPath("$.progress.findingsSoFar").value(4))
                     .andExpect(jsonPath("$.startedAt").exists())
                     .andExpect(jsonPath("$.findings").value(nullValue()));
+        }
+
+        @Test
+        void demoFindingsCarryARelativeDisplayUrlAndKeepTheFullUrl() throws Exception {
+            ScanRun run = stored(ScanRunFixtures.completedDemo(List.of(new Finding("Reflected XSS",
+                    com.samahith.scanner.check.Severity.HIGH, Finding.A03, "http://127.0.0.1:8080/demo/search?q=x",
+                    "reflected", "Escape output"))));
+
+            mvc.perform(get("/api/scans/{id}", run.id()))
+                    .andExpect(jsonPath("$.findings[0].url").value("http://127.0.0.1:8080/demo/search?q=x"))
+                    .andExpect(jsonPath("$.findings[0].displayUrl").value("/demo/search?q=x"));
+            mvc.perform(get("/api/scans/{id}/findings/0", run.id()))
+                    .andExpect(jsonPath("$.displayUrl").value("/demo/search?q=x"));
+        }
+
+        @Test
+        void otherTargetsDisplayTheFullUrl() throws Exception {
+            ScanRun run = completed();
+
+            mvc.perform(get("/api/scans/{id}/findings", run.id()))
+                    .andExpect(jsonPath("$[0].displayUrl").value("http://test.com/search?q=x"))
+                    .andExpect(jsonPath("$[0].url").value("http://test.com/search?q=x"));
         }
 
         @Test

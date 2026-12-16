@@ -23,6 +23,31 @@ export function formatDateTime(iso: string | null | undefined): string {
   return iso ? dateTime.format(new Date(iso)) : '—';
 }
 
+const COMPACT: Intl.DateTimeFormatOptions = {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+};
+const compactDateTime = new Intl.DateTimeFormat(undefined, COMPACT);
+
+/**
+ * "Dec 10, 16:55:43": no year and a 24-hour clock, short enough for a narrow stat cell.
+ * The locale and time zone parameters exist for tests.
+ */
+export function formatCompactDateTime(
+  iso: string | null | undefined,
+  locale?: string,
+  timeZone?: string,
+): string {
+  if (!iso) return '—';
+  const formatter =
+    locale || timeZone ? new Intl.DateTimeFormat(locale, { ...COMPACT, timeZone }) : compactDateTime;
+  return formatter.format(new Date(iso));
+}
+
 export function formatTime(iso: string | null | undefined): string {
   return iso ? time.format(new Date(iso)) : '—';
 }

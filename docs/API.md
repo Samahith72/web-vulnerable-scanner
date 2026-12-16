@@ -152,12 +152,13 @@ same meanings as in [Scan](#scan).
 | `owasp` | [Owasp](#owasp) \| null | null for `Error` findings |
 | `cwe` | string \| null | null until the scan engine upgrade |
 | `url` | string \| null | affected URL |
+| `displayUrl` | string \| null | `url` for display: relative to the target (e.g. `/demo/search?q=…`) for demo-target findings, otherwise the same as `url` |
 | `description` | string | |
 | `recommendation` | string | |
 | `evidence` | [Evidence](#evidence) \| null | null until the scan engine upgrade |
 
-`url` and `description` can contain text taken from the scanned site, including the XSS
-payload. Clients must render them as text and must not turn `url` into a link.
+`url`, `displayUrl` and `description` can contain text taken from the scanned site, including the XSS
+payload. Clients must render them as text and must not turn `url` or `displayUrl` into a link.
 
 ### Owasp
 `{ "id": "A03:2021", "name": "Injection", "url": "https://owasp.org/Top10/A03_2021-Injection/" }`

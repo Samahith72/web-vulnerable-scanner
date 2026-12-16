@@ -10,7 +10,11 @@ interface KpiCardProps {
 
 export function KpiCard({ label, value, hint, Icon, tone = 'default' }: KpiCardProps) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
+    <div
+      role="group"
+      aria-label={label}
+      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/60"
+    >
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
         <Icon

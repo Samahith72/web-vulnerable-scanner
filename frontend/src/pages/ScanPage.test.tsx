@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { formatCompactDateTime, formatDateTime } from '../lib/format';
 import { completedScan, FINDINGS, runningScan, XSS_PAYLOAD } from '../test/fixtures';
 import { renderRoute } from '../test/render';
 import { db, server } from '../test/server';
@@ -41,6 +42,20 @@ describe('Scan page', () => {
     });
     expect(screen.getByRole('button', { name: /^High/ })).toHaveAttribute('aria-pressed', 'true');
     expect(router.state.location.search).toContain('severity=High');
+  });
+
+  it('shows the finish time in a compact form with the full time on hover', async () => {
+    const scan = completedScan();
+    db.scans.set(ID, scan);
+
+    renderRoute(`/scans/${ID}`);
+
+    await screen.findByRole('heading', { name: 'Scan of demo' });
+    const finished = document.querySelector(`time[datetime="${scan.finishedAt}"]`);
+    expect(finished).not.toBeNull();
+    expect(finished).toHaveTextContent(formatCompactDateTime(scan.finishedAt));
+    expect(finished?.textContent).not.toMatch(/\b20\d\d\b/);
+    expect(finished).toHaveAttribute('title', formatDateTime(scan.finishedAt));
   });
 
   it('fetches the final findings when the scan finishes, not the list cached while running', async () => {

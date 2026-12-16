@@ -78,6 +78,13 @@ configuration: it resolves to `http://127.0.0.1:<actual port>/demo/` when the sc
   outside the policy is not followed;
 - `UrlPolicy.check` before every request; connect, request and whole-scan timeouts;
   response bodies capped at 2 MB.
+- the same address rule at connect time: `ScanAddressGuard` attaches the policy's rule to
+  the threads doing a request (the caller, and the client's executor), and
+  `ScanInetAddressResolverProvider`, registered in
+  `META-INF/services/java.net.spi.InetAddressResolverProvider`, rejects any lookup whose
+  answer it forbids. This closes DNS rebinding between the policy's lookup and the
+  client's. Lookups outside a scan are untouched, and `ScanService` refuses to start if the
+  JDK did not load the provider.
 
 ### `check`: the scanner modules
 
@@ -163,8 +170,9 @@ Styles come from `/css/app.css` because the CSP forbids inline styles.
   `no-cache`, so a deploy is picked up on the next load.
 - `SecurityHeadersFilter`: CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` on
   every response except `/demo/**`.
-- `ClientIpResolver`: the client key for rate limiting (TCP peer, or the right-most entry
-  of a configured proxy header).
+- `ClientIpResolver`: the client key for rate limiting: the TCP peer, or, behind
+  `trusted-proxy-hops` proxies that append to `client-ip-header`, the entry that many places
+  from the right. Logged at DEBUG.
 
 ### `demo`
 `DemoController` is a small, deliberately vulnerable shop: `/demo/search` reflects `q`

@@ -100,6 +100,11 @@ open http://localhost:8080/api/scans/3f2a…/report                # HTML report
 The last 50 scans are kept in memory; nothing is written to disk, and history resets
 when the server restarts.
 
+> **Scan history is shared.** There are no user accounts yet, so everyone who opens a
+> public instance sees the same dashboard and history, including scans started by other
+> visitors. Results only ever concern the configured targets, never anyone's own sites.
+> Per-user accounts and private history are planned for Phase 5.
+
 ### Configure targets
 
 Targets live in [`application.yml`](src/main/resources/application.yml) under
@@ -186,25 +191,33 @@ The scanner is designed to run on the public internet.
 - **Image:** a multi-stage [`Dockerfile`](Dockerfile) builds the backend and the
   dashboard with Maven (Node exists only in the build stage) and runs on the Temurin 21
   JRE as a non-root user.
-- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `mvn verify`
-  (backend and frontend), a Docker build and the Playwright suite on every push and pull
-  request. The Playwright report, failure traces and fresh screenshots are uploaded as
-  build artifacts. On a push to `main` it also
-  pushes the image to `ghcr.io/samahith72/web-vulnerable-scanner` (tags `latest` and
-  `sha-…`) and then calls the `RENDER_DEPLOY_HOOK_URL` secret.
-- **Render:** [`render.yaml`](render.yaml) defines a Docker web service with the
-  health check at `/actuator/health` and auto-deploy off, so only CI deploys,
-  and only after the tests pass.
+- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests
+  and on pushes to `main` (so a pull request is tested once, not twice). Each run does
+  `mvn verify` (backend and frontend), a Docker build and the Playwright suite, and
+  uploads the Playwright report, failure traces and fresh screenshots as artifacts.
+- **Publish:** on `main`, after the tests pass, CI pushes the image to
+  `ghcr.io/samahith72/web-vulnerable-scanner` (tags `sha-<commit>` and `latest`), pulls it
+  back by digest and smoke-tests it (health check, the dashboard, a demo scan), then calls
+  the Render deploy hook with `?imgURL=ghcr.io/samahith72/web-vulnerable-scanner:sha-<commit>`.
+- **Render:** [`render.yaml`](render.yaml) defines an image-backed web service: Render
+  never builds the code itself, it runs the exact image CI tested. The health check is at
+  `/actuator/health`, and auto-deploy is off, so only CI deploys.
 
 One-time setup:
 
-1. In Render, create a Blueprint from this repository (it reads `render.yaml`).
-2. Copy the service's deploy hook URL (Settings → Deploy Hook).
-3. In GitHub, add it as the repository secret `RENDER_DEPLOY_HOOK_URL`
+1. Merge to `main` once so CI publishes the first image (the deploy step is skipped
+   until the secret below exists).
+2. Make the image public so Render can pull it without credentials: on GitHub, open your
+   profile → **Packages** → `web-vulnerable-scanner` → **Package settings** →
+   **Change visibility** → **Public**. (To keep it private instead, add a GHCR registry
+   credential in Render, using a GitHub token with `read:packages`, and select it on the
+   service.)
+3. In Render, create a Blueprint from this repository (it reads `render.yaml`).
+4. Copy the service's deploy hook URL (Settings → Deploy Hook).
+5. In GitHub, add it as the repository secret `RENDER_DEPLOY_HOOK_URL`
    (Settings → Secrets and variables → Actions).
 
-Render builds the image from the `Dockerfile` when the hook is called. The GHCR image
-is the same build, published for running elsewhere.
+To roll back, redeploy an earlier `sha-…` tag from the Render dashboard.
 
 Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) proposes weekly
 updates for Maven, npm, GitHub Actions and the Docker base images.
@@ -220,6 +233,7 @@ network it runs in. These controls prevent that:
 |---|---|
 | Scanning arbitrary sites | Only the targets in `scanner.targets` can be scanned. The UI offers target cards and the API accepts a target **name**, never a URL. `/api/targets` never returns URLs or credentials. |
 | SSRF to internal services or cloud metadata | Every request, every redirect hop and every crawled link is checked by `UrlPolicy`. Loopback, private (RFC 1918), link-local (including `169.254.169.254`), carrier-grade NAT, unique-local IPv6 and other non-public addresses are blocked, as are user-info, non-http(s) schemes and encoded `../` tricks. |
+| DNS rebinding | `UrlPolicy` checks a host's addresses, and Java's `HttpClient` resolves the host again when it connects. A JVM-wide `InetAddressResolverProvider` applies the same rule to that second lookup while a scan request is in flight, so a DNS server cannot answer with a public address first and `169.254.169.254` second. The app refuses to start if the provider is not installed. |
 | Redirects off the target | Automatic redirects are off. The client follows them itself, re-checking each `Location` against the policy, and stops at 5 hops. |
 | Crawling outside the target | Same scheme, host and port as the target, inside its path prefix, at most 30 pages. Logout links and configured `exclude-paths` are never requested. |
 | Destructive form submissions | Forms with password fields are never submitted, so a scan cannot change the target's credentials. |
@@ -230,14 +244,17 @@ network it runs in. These controls prevent that:
 
 Known limits:
 
-- **DNS rebinding.** The policy resolves a host before each request, but Java's
-  `HttpClient` resolves it again when it connects. A hostile DNS server could
-  answer differently the second time. Since targets come from server configuration,
-  only point targets at domains whose DNS you trust.
+- **Shared history.** Until per-user accounts (Phase 5), all visitors see the same scans
+  and history.
 - **Rate limits behind a proxy.** With `scanner.rate-limit.client-ip-header` unset,
   all clients behind one proxy share a limit. `render.yaml` sets it to
-  `X-Forwarded-For` (right-most entry). This header is used only for rate limiting,
-  never for access control.
+  `X-Forwarded-For` with `scanner.rate-limit.trusted-proxy-hops: 1`: the client is the
+  entry that many places from the right, the one the outermost trusted proxy appended;
+  anything further left can be forged. Add a hop for each extra proxy (for example a CDN
+  in front of Render), and only set the header when the app cannot be reached around the
+  proxies. The header is used only for rate limiting, never for access control. Set
+  `logging.level.com.samahith.scanner.web.ClientIpResolver=DEBUG` to see the resolved
+  address for each scan request.
 - **Same-host proxies.** If a reverse proxy runs on the same machine and connects over
   loopback, it would see the demo site. Render's proxy does not.
 

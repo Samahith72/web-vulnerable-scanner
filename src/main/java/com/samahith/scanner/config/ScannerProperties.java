@@ -71,14 +71,17 @@ public record ScannerProperties(
     }
 
     /**
-     * @param maxScans       scans one client may start per window
-     * @param window         length of the rate-limit window
-     * @param clientIpHeader header carrying the client address set by a trusted proxy
-     *                       (its right-most entry is used); empty means the TCP peer address
+     * @param maxScans         scans one client may start per window
+     * @param window           length of the rate-limit window
+     * @param clientIpHeader   header the trusted proxies append the client address to, e.g.
+     *                         X-Forwarded-For; empty means the TCP peer address
+     * @param trustedProxyHops proxies in front of the app that append to that header; the
+     *                         client is the entry this many places from the right
      */
     public record RateLimit(
             @DefaultValue("5") int maxScans,
             @DefaultValue("10m") Duration window,
-            @DefaultValue("") String clientIpHeader) {
+            @DefaultValue("") String clientIpHeader,
+            @DefaultValue("1") int trustedProxyHops) {
     }
 }

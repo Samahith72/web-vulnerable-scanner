@@ -41,7 +41,7 @@
             <table>
                 <tr th:if="${f.url() != null}">
                     <th>URL</th>
-                    <td><code th:text="${f.url()}">http://example.test/</code></td>
+                    <td><code th:text="${report.displayUrl(f.url())}">http://example.test/</code></td>
                 </tr>
                 <tr th:if="${f.owasp() != null}">
                     <th>OWASP</th>
@@ -61,7 +61,7 @@
         <details th:unless="${report.pagesCrawled().isEmpty()}">
             <summary>Pages crawled</summary>
             <ul class="pages">
-                <li th:each="p : ${report.pagesCrawled()}"><code th:text="${p}">http://example.test/</code></li>
+                <li th:each="p : ${report.pagesCrawled()}"><code th:text="${report.displayUrl(p)}">http://example.test/</code></li>
             </ul>
         </details>
     </section>
