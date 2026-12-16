@@ -100,6 +100,11 @@ open http://localhost:8080/api/scans/3f2a…/report                # HTML report
 The last 50 scans are kept in memory; nothing is written to disk, and history resets
 when the server restarts.
 
+> **Scan history is shared.** There are no user accounts yet, so everyone who opens a
+> public instance sees the same dashboard and history, including scans started by other
+> visitors. Results only ever concern the configured targets, never anyone's own sites.
+> Per-user accounts and private history are planned for Phase 5.
+
 ### Configure targets
 
 Targets live in [`application.yml`](src/main/resources/application.yml) under
@@ -239,6 +244,8 @@ network it runs in. These controls prevent that:
 
 Known limits:
 
+- **Shared history.** Until per-user accounts (Phase 5), all visitors see the same scans
+  and history.
 - **Rate limits behind a proxy.** With `scanner.rate-limit.client-ip-header` unset,
   all clients behind one proxy share a limit. `render.yaml` sets it to
   `X-Forwarded-For` with `scanner.rate-limit.trusted-proxy-hops: 1`: the client is the
