@@ -68,22 +68,22 @@ export function DashboardPage() {
               Icon={Activity}
             />
             <KpiCard
-              label="Total findings"
-              value={String(stats.totalFindings)}
-              hint="across all scans"
+              label="Findings"
+              value={stats.latestFindings === null ? '—' : String(stats.latestFindings)}
+              hint={stats.latestFinished ? 'latest scan' : 'no finished scan yet'}
               Icon={Bug}
             />
             <KpiCard
               label="High severity"
-              value={String(stats.highFindings)}
-              hint="across all scans"
+              value={stats.latestHigh === null ? '—' : String(stats.latestHigh)}
+              hint={stats.latestFinished ? 'latest scan' : 'no finished scan yet'}
               Icon={AlertTriangle}
               tone="danger"
             />
             <KpiCard
               label="Avg scan duration"
               value={formatDuration(stats.avgDurationMillis)}
-              hint="finished scans"
+              hint="all finished scans"
               Icon={Timer}
             />
           </div>

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { completedScan } from '../test/fixtures';
+import { completedScan, FINDINGS } from '../test/fixtures';
 import { renderRoute } from '../test/render';
 import { db, server } from '../test/server';
 
@@ -19,12 +19,31 @@ describe('Dashboard', () => {
 
     renderRoute('/');
 
-    const scansRun = await screen.findByText('Scans run');
-    expect(within(scansRun.closest('div')!.parentElement!).getByText('2')).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('group', { name: 'Scans run' })).getByText('2'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Latest scan by severity')).toBeInTheDocument();
     expect(screen.getByText('Findings per scan')).toBeInTheDocument();
     expect(screen.getAllByText(/since last restart/i).length).toBeGreaterThan(0);
     expect(screen.getByText('Recent scans')).toBeInTheDocument();
+  });
+
+  it('shows findings KPIs for the latest scan and totals for scans run and duration', async () => {
+    // The API lists scans newest first, like the server.
+    db.scans.set('new', completedScan({ id: 'new', findings: FINDINGS.slice(0, 1), durationMillis: 1000 }));
+    db.scans.set('old', completedScan({ id: 'old', durationMillis: 3000 }));
+
+    renderRoute('/');
+
+    const kpi = (name: string) => screen.findByRole('group', { name });
+    expect(within(await kpi('Scans run')).getByText('2')).toBeInTheDocument();
+    const findings = await kpi('Findings');
+    expect(within(findings).getByText('1')).toBeInTheDocument();
+    expect(within(findings).getByText('latest scan')).toBeInTheDocument();
+    const high = await kpi('High severity');
+    expect(within(high).getByText('0')).toBeInTheDocument();
+    expect(within(high).getByText('latest scan')).toBeInTheDocument();
+    expect(within(await kpi('Avg scan duration')).getByText('2.0 s')).toBeInTheDocument();
   });
 
   it('starts the demo scan and opens its progress page', async () => {
