@@ -170,8 +170,9 @@ Styles come from `/css/app.css` because the CSP forbids inline styles.
   `no-cache`, so a deploy is picked up on the next load.
 - `SecurityHeadersFilter`: CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` on
   every response except `/demo/**`.
-- `ClientIpResolver`: the client key for rate limiting (TCP peer, or the right-most entry
-  of a configured proxy header).
+- `ClientIpResolver`: the client key for rate limiting: the TCP peer, or, behind
+  `trusted-proxy-hops` proxies that append to `client-ip-header`, the entry that many places
+  from the right. Logged at DEBUG.
 
 ### `demo`
 `DemoController` is a small, deliberately vulnerable shop: `/demo/search` reflects `q`

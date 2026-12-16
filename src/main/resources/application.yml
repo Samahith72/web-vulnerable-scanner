@@ -40,8 +40,11 @@ scanner:
   rate-limit:
     max-scans: 5
     window: 10m
-    # Header set by a trusted reverse proxy, e.g. X-Forwarded-For. Empty: TCP peer address.
+    # Header the trusted reverse proxies append the client address to, e.g. X-Forwarded-For.
+    # Empty: TCP peer address. Set it only when the app is reachable solely through them.
     client-ip-header: ""
+    # How many proxies append to that header; the client is that many entries from the right.
+    trusted-proxy-hops: 1
   # The ONLY sites this scanner will scan. The UI offers them in a dropdown and the API
   # accepts nothing else.
   targets:

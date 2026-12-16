@@ -233,8 +233,13 @@ Known limits:
 
 - **Rate limits behind a proxy.** With `scanner.rate-limit.client-ip-header` unset,
   all clients behind one proxy share a limit. `render.yaml` sets it to
-  `X-Forwarded-For` (right-most entry). This header is used only for rate limiting,
-  never for access control.
+  `X-Forwarded-For` with `scanner.rate-limit.trusted-proxy-hops: 1`: the client is the
+  entry that many places from the right, the one the outermost trusted proxy appended;
+  anything further left can be forged. Add a hop for each extra proxy (for example a CDN
+  in front of Render), and only set the header when the app cannot be reached around the
+  proxies. The header is used only for rate limiting, never for access control. Set
+  `logging.level.com.samahith.scanner.web.ClientIpResolver=DEBUG` to see the resolved
+  address for each scan request.
 - **Same-host proxies.** If a reverse proxy runs on the same machine and connects over
   loopback, it would see the demo site. Render's proxy does not.
 
