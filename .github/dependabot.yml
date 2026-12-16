@@ -24,3 +24,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Java (and Maven) upgrades are deliberate and LTS only, so only take minor and patch
+    # updates of the base images here.
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+      - dependency-name: maven
+        update-types: ["version-update:semver-major"]
